@@ -190,13 +190,46 @@
       refreshData();
       renderPick();
       setStep("done");
+      sendConfirmation(res.booking);
     }, 500);
+  }
+
+  /** Asks the server (Netlify Function) to email the confirmation. The booking stands even if this fails. */
+  async function sendConfirmation(b) {
+    const status = $("doneEmail");
+    const start = SchedulerData.keyToDate(b.slot);
+    const end = new Date(start.getTime() + SchedulerData.SLOT_MINUTES * 60000);
+    status.className = "email-status";
+    status.textContent = `Sending your confirmation to ${b.email}…`;
+    try {
+      const res = await fetch("/.netlify/functions/send-confirmation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: b.name,
+          email: b.email,
+          ref: b.id,
+          start: start.toISOString(),
+          end: end.toISOString(),
+          when: `${fmtLong.format(start)}, ${fmtTime.format(start)} – ${fmtTime.format(end)}`,
+          timeZone: tz,
+        }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (state.lastBooking !== b) return; // user already moved on to another booking
+      status.className = "email-status sent";
+      status.textContent = `✉ A confirmation email has been sent to ${b.email}.`;
+    } catch (err) {
+      if (state.lastBooking !== b) return;
+      console.warn("Confirmation email failed:", err);
+      status.className = "email-status failed";
+      status.textContent = "We couldn't send the email right now, but your booking is confirmed. Use Add to calendar to save it.";
+    }
   }
 
   function renderDone(b) {
     const start = SchedulerData.keyToDate(b.slot);
     const end = new Date(start.getTime() + SchedulerData.SLOT_MINUTES * 60000);
-    $("doneEmail").textContent = `A confirmation has been sent to ${b.email}.`;
     const rows = [
       ["What", "Intro call with our team"],
       ["When", `${fmtLong.format(start)}<br>${fmtTime.format(start)} – ${fmtTime.format(end)}`],

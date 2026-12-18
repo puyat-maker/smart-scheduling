@@ -23,6 +23,19 @@ To deploy, drag the folder into Netlify Drop, or push it to GitHub and enable Gi
 
 Use **Reset demo** (top right) to clear your bookings.
 
+## Confirmation email (real)
+
+After booking, the page calls a **Netlify Function** (`netlify/functions/send-confirmation.mjs`), which sends the confirmation email through **Brevo**, with the calendar invite attached. The API key lives only in Netlify's environment variables, never in the browser or the repo. If sending fails, the booking still succeeds and the page says so.
+
+Setup (once):
+
+1. Create a free Brevo account and verify a sender email address.
+2. Create an API key (Restricted, **Transactional email: All**).
+3. In Netlify, go to **Site configuration → Environment variables** and add `BREVO_API_KEY` and `BREVO_SENDER_EMAIL` (see `.env.example`).
+4. Redeploy.
+
+Opening `index.html` directly (without Netlify) still works; the email step simply shows that it couldn't send.
+
 ## Key decisions
 
 - **Plain HTML/CSS/JS.** Zero setup, instant load, and the code is easy to read in a review. The whole app is about 3 small files.
@@ -38,7 +51,9 @@ Use **Reset demo** (top right) to clear your bookings.
 | `index.html` | Layout and the three step panels |
 | `styles.css` | Brand theme and responsive styles |
 | `data.js` | Mock availability and booking store |
-| `app.js` | UI state, rendering, validation, add-to-calendar |
+| `app.js` | UI state, rendering, validation, add-to-calendar, email request |
+| `netlify/functions/send-confirmation.mjs` | Server function that sends the email through Brevo |
+| `.env.example` | Names of the environment variables to set in Netlify |
 
 ## AI tools used
 
@@ -46,7 +61,7 @@ Built with Claude Code (Anthropic) to scaffold the structure, styles and mock da
 
 ## What I'd improve next
 
-1. A real backend (bookings table plus a unique constraint on the slot) and confirmation emails.
+1. A real backend (bookings table plus a unique constraint on the slot), plus rate limiting on the email function.
 2. Calendar sync (Google or Outlook free/busy) instead of mock availability.
 3. Reschedule and cancel links in the confirmation.
 4. AI-assisted suggestions: rank slots by the invitee's past preferences or time zone ("You usually book mornings").

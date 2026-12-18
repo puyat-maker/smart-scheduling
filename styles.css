@@ -315,3 +315,8 @@ input.invalid { border-color: var(--danger); }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* Email status on the confirmation screen */
+.email-status { color: var(--muted); max-width: 440px; margin-left: auto; margin-right: auto; }
+.email-status.sent { color: var(--success); font-weight: 600; }
+.email-status.failed { color: var(--danger); background: #fdecec; padding: 10px 14px; border-radius: 10px; font-size: 0.9rem; }
