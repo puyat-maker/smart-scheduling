@@ -205,29 +205,103 @@
       ["Reference", b.id],
     ];
     $("confirmCard").innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
+    const ev = calEvent();
+    $("calGoogle").href = googleUrl(ev);
+    $("calOutlook").href = outlookUrl(ev);
+    setCalMenu(false);
   }
 
-  function downloadIcs() {
+  // ---------- Add to calendar ----------
+  // iPhone/iPad: open the event file → iOS shows Apple Calendar's "Add event" sheet.
+  // Android: open Google Calendar's "new event" link → opens the Google Calendar app.
+  // Computer: show a small menu (Google, Outlook, Apple/other).
+
+  const ua = navigator.userAgent;
+  const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(ua);
+
+  const utcStamp = (d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+
+  function calEvent() {
     const b = state.lastBooking;
-    if (!b) return;
     const start = SchedulerData.keyToDate(b.slot);
     const end = new Date(start.getTime() + SchedulerData.SLOT_MINUTES * 60000);
-    const stamp = (d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-    const ics = [
+    return {
+      id: b.id,
+      start,
+      end,
+      title: "Intro call (Smart Scheduling)",
+      details: `Video link will be sent by email. Booking reference: ${b.id}`,
+    };
+  }
+
+  function googleUrl(ev) {
+    const q = new URLSearchParams({
+      action: "TEMPLATE",
+      text: ev.title,
+      dates: `${utcStamp(ev.start)}/${utcStamp(ev.end)}`,
+      details: ev.details,
+    });
+    return `https://calendar.google.com/calendar/render?${q}`;
+  }
+
+  function outlookUrl(ev) {
+    const q = new URLSearchParams({
+      path: "/calendar/action/compose",
+      rru: "addevent",
+      subject: ev.title,
+      startdt: ev.start.toISOString(),
+      enddt: ev.end.toISOString(),
+      body: ev.details,
+    });
+    return `https://outlook.live.com/calendar/0/deeplink/compose?${q}`;
+  }
+
+  function icsText(ev) {
+    return [
       "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Smart Scheduling//Scheduler Prototype//EN",
+      "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
       "BEGIN:VEVENT",
-      `UID:${b.id}@smartscheduling.demo`,
-      `DTSTAMP:${stamp(new Date())}`,
-      `DTSTART:${stamp(start)}`,
-      `DTEND:${stamp(end)}`,
-      "SUMMARY:Intro call (Smart Scheduling)",
-      "DESCRIPTION:Video link will be sent by email.",
+      `UID:${ev.id}@smartscheduling.demo`,
+      `DTSTAMP:${utcStamp(new Date())}`,
+      `DTSTART:${utcStamp(ev.start)}`,
+      `DTEND:${utcStamp(ev.end)}`,
+      `SUMMARY:${ev.title}`,
+      `DESCRIPTION:${ev.details}`,
       "END:VEVENT", "END:VCALENDAR",
     ].join("\r\n");
-    const url = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
+  }
+
+  /** Opens the event file. On iPhone this shows the Calendar "Add event" sheet; elsewhere it downloads. */
+  function openIcs() {
+    const blob = new Blob([icsText(calEvent())], { type: "text/calendar;charset=utf-8" });
+    if (isIOS) {
+      if (/CriOS|FxiOS/.test(ua)) {
+        // Chrome/Firefox on iPhone can't open blob links, so use a data link instead
+        const reader = new FileReader();
+        reader.onload = () => (window.location.href = reader.result);
+        reader.readAsDataURL(blob);
+      } else {
+        window.location.href = URL.createObjectURL(blob);
+      }
+      return;
+    }
+    const url = URL.createObjectURL(blob);
     const a = Object.assign(document.createElement("a"), { href: url, download: "smart-scheduling-call.ics" });
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function setCalMenu(open) {
+    $("calMenu").hidden = !open;
+    $("addToCal").setAttribute("aria-expanded", String(open));
+  }
+
+  function addToCalendar() {
+    if (!state.lastBooking) return;
+    if (isIOS) return openIcs();
+    if (isAndroid) return void (window.location.href = googleUrl(calEvent()));
+    setCalMenu($("calMenu").hidden);
   }
 
   function toast(msg) {
@@ -258,7 +332,17 @@
     $("backToPick").onclick = () => setStep("pick");
     $("bookingForm").addEventListener("submit", onSubmit);
     $("bookAnother").onclick = () => setStep("pick");
-    $("downloadIcs").onclick = downloadIcs;
+    $("addToCal").onclick = addToCalendar;
+    $("calIcs").onclick = () => { setCalMenu(false); openIcs(); };
+    $("calGoogle").onclick = $("calOutlook").onclick = () => setCalMenu(false);
+    $("calOther").onclick = openIcs;
+    $("calOther").hidden = !(isIOS || isAndroid);
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".cal-wrap")) setCalMenu(false);
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") setCalMenu(false);
+    });
     $("resetDemo").onclick = () => {
       SchedulerData.reset();
       refreshData();

@@ -93,9 +93,17 @@
         <p class="muted" id="doneEmail"></p>
         <dl class="confirm-card" id="confirmCard"></dl>
         <div class="done-actions">
-          <button type="button" class="btn-secondary" id="downloadIcs">Add to calendar (.ics)</button>
+          <div class="cal-wrap">
+            <button type="button" class="btn-secondary" id="addToCal" aria-haspopup="menu" aria-expanded="false">Add to calendar</button>
+            <div class="cal-menu" id="calMenu" role="menu" hidden>
+              <a role="menuitem" id="calGoogle" target="_blank" rel="noopener">Google Calendar</a>
+              <a role="menuitem" id="calOutlook" target="_blank" rel="noopener">Outlook</a>
+              <button role="menuitem" type="button" id="calIcs">Apple Calendar / other</button>
+            </div>
+          </div>
           <button type="button" class="btn-primary" id="bookAnother">Book another time</button>
         </div>
+        <button type="button" class="link-btn cal-other" id="calOther" hidden>Using another calendar app? Download the event</button>
       </div>
     </section>
   </main>

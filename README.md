@@ -19,7 +19,7 @@ To deploy, drag the folder into Netlify Drop, or push it to GitHub and enable Gi
 
 1. **Choose a time.** A date strip shows the next 3 weeks of weekdays with an "X open" count. Pick a day, then a 30-minute slot. A "Soonest opening" shortcut books the earliest free time in one click.
 2. **Your details.** Name, email (validated) and optional notes. A summary of the chosen time stays visible, with a "Change time" link.
-3. **Confirmed.** Booking reference, time and time zone, plus an **Add to calendar (.ics)** download. Back on step 1, the slot shows as "· yours" and can't be booked again.
+3. **Confirmed.** Booking reference, time and time zone, plus **Add to calendar**: on iPhone it opens Apple Calendar's "Add event" screen, on Android it opens Google Calendar, and on a computer it offers Google, Outlook or Apple/other. Back on step 1, the slot shows as "· yours" and can't be booked again.
 
 Use **Reset demo** (top right) to clear your bookings.
 
@@ -38,7 +38,7 @@ Use **Reset demo** (top right) to clear your bookings.
 | `index.html` | Layout and the three step panels |
 | `styles.css` | Brand theme and responsive styles |
 | `data.js` | Mock availability and booking store |
-| `app.js` | UI state, rendering, validation, .ics export |
+| `app.js` | UI state, rendering, validation, add-to-calendar |
 
 ## AI tools used
 
