@@ -1,52 +1,65 @@
 /**
- * Mock "backend" for the scheduler.
- * - Generates weekday availability (9:00–17:00, 30-min slots, lunch blocked)
- * - Marks some slots as pre-booked (deterministic, so the demo looks realistic)
- * - Stores user bookings in localStorage (stands in for a real API)
+ * Data layer for the scheduler.
+ * - Generates weekday availability (9:00–17:00 local time, 30-min slots, lunch blocked)
+ * - Marks some slots as busy with mock data (deterministic, so the demo looks realistic)
+ * - Loads slots booked by anyone from the shared server store (Netlify Function + Netlify Blobs),
+ *   so a booked slot is unavailable for every visitor
+ * - Remembers which bookings are "mine" in localStorage (to show "· yours" and allow Reset demo)
+ *
+ * If the server can't be reached (e.g. index.html opened straight from disk), it falls back
+ * to "offline mode": bookings are kept in this browser only.
  */
 const SchedulerData = (() => {
-  const STORAGE_KEY = "tb-bookings-v1";
+  const API = "/.netlify/functions/bookings";
+  const MINE_KEY = "ss-my-bookings-v2";
   const DAYS_AHEAD = 21;
   const SLOT_MINUTES = 30;
   const DAY_START = 9;   // 9:00
   const DAY_END = 17;    // last slot starts 16:30
   const LUNCH_HOUR = 12; // 12:00–13:00 blocked
 
-  /** Stable key for a slot, e.g. "2026-12-21T09:30" (local time). */
-  function slotKey(date) {
-    const pad = (n) => String(n).padStart(2, "0");
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-  }
+  let taken = new Set(); // slots booked by anyone (from the server)
+  let online = false;
 
-  function keyToDate(key) {
-    const [d, t] = key.split("T");
-    const [y, m, day] = d.split("-").map(Number);
-    const [h, min] = t.split(":").map(Number);
-    return new Date(y, m - 1, day, h, min);
-  }
+  /** A slot's key is its start time in UTC, so it means the same moment in every time zone. */
+  const keyToDate = (key) => new Date(key);
 
-  /** Tiny deterministic hash so the "already busy" slots stay the same between reloads. */
+  /** Same hash as the server (netlify/functions/bookings.mjs): ~30% of slots are mock "busy". */
   function isPreBooked(key) {
     let h = 0;
     for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-    return h % 100 < 30; // ~30% of slots already taken by "other people"
+    return h % 100 < 30;
   }
 
-  function loadBookings() {
+  function loadMine() {
     try {
-      return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+      return JSON.parse(localStorage.getItem(MINE_KEY)) || [];
     } catch {
       return [];
     }
   }
 
-  function saveBookings(list) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+  function saveMine(list) {
+    localStorage.setItem(MINE_KEY, JSON.stringify(list));
+  }
+
+  /** Fetches the slots everyone has booked. Returns true if the shared server is reachable. */
+  async function sync() {
+    try {
+      const res = await fetch(API, { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      taken = new Set(data.taken);
+      online = true;
+    } catch {
+      online = false;
+    }
+    return online;
   }
 
   /** Returns the next DAYS_AHEAD weekdays, each with its slots and availability. */
   function getDays(now = new Date()) {
-    const booked = new Set(loadBookings().map((b) => b.slot));
+    const mine = new Set(loadMine().map((b) => b.slot));
     const days = [];
     const cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
@@ -58,10 +71,11 @@ const SchedulerData = (() => {
           if (h === LUNCH_HOUR) continue;
           for (let m = 0; m < 60; m += SLOT_MINUTES) {
             const start = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate(), h, m);
-            const key = slotKey(start);
+            const key = start.toISOString();
             const isPast = start.getTime() <= now.getTime() + 60 * 60 * 1000; // need 1h notice
-            const available = !isPast && !isPreBooked(key) && !booked.has(key);
-            slots.push({ key, start, available, mine: booked.has(key) });
+            const isMine = mine.has(key);
+            const available = !isPast && !isPreBooked(key) && !taken.has(key) && !isMine;
+            slots.push({ key, start, available, mine: isMine });
           }
         }
         days.push({ date: new Date(cursor), slots });
@@ -71,29 +85,61 @@ const SchedulerData = (() => {
     return days;
   }
 
-  /** "Books" a slot. Re-checks availability first to prevent double booking. */
-  function book({ slot, name, email, notes }) {
-    const bookings = loadBookings();
-    const start = keyToDate(slot);
-    if (bookings.some((b) => b.slot === slot) || isPreBooked(slot) || start <= new Date()) {
-      return { ok: false, error: "Sorry, that time was just taken. Please choose another slot." };
+  /** Books a slot. The server has the final say, so two people can't book the same time. */
+  async function book({ slot, name, email, notes }) {
+    let booking;
+
+    if (online) {
+      let res;
+      try {
+        res = await fetch(API, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ start: slot, name, email, notes }),
+        });
+      } catch {
+        return { ok: false, error: "We couldn't reach the server. Check your connection and try again." };
+      }
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 409) {
+        taken.add(slot);
+        return { ok: false, taken: true, error: data.error || "Sorry, that time was just taken. Please choose another slot." };
+      }
+      if (!res.ok) return { ok: false, error: data.error || `Booking failed (HTTP ${res.status}).` };
+      booking = { id: data.id, slot: data.slot, cancelToken: data.cancelToken };
+      taken.add(data.slot);
+    } else {
+      // Offline mode: browser-only booking
+      if (loadMine().some((b) => b.slot === slot) || isPreBooked(slot) || keyToDate(slot) <= new Date()) {
+        return { ok: false, taken: true, error: "Sorry, that time was just taken. Please choose another slot." };
+      }
+      booking = { id: "SS-" + Math.random().toString(36).slice(2, 8).toUpperCase(), slot };
     }
-    const booking = {
-      id: "SS-" + Math.random().toString(36).slice(2, 8).toUpperCase(),
-      slot,
-      name,
-      email,
-      notes,
-      createdAt: new Date().toISOString(),
-    };
-    bookings.push(booking);
-    saveBookings(bookings);
+
+    booking = { ...booking, name, email, notes, createdAt: new Date().toISOString() };
+    saveMine([...loadMine(), booking]);
     return { ok: true, booking };
   }
 
-  function reset() {
-    localStorage.removeItem(STORAGE_KEY);
+  /** Cancels every booking made from this browser (on the server too), for re-running the demo. */
+  async function reset() {
+    const mine = loadMine();
+    if (online) {
+      await Promise.all(
+        mine
+          .filter((b) => b.cancelToken)
+          .map((b) =>
+            fetch(API, {
+              method: "DELETE",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ slot: b.slot, cancelToken: b.cancelToken }),
+            }).catch(() => {})
+          )
+      );
+    }
+    localStorage.removeItem(MINE_KEY);
+    await sync();
   }
 
-  return { getDays, book, reset, keyToDate, SLOT_MINUTES };
+  return { sync, getDays, book, reset, keyToDate, isOnline: () => online, SLOT_MINUTES };
 })();

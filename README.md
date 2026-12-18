@@ -23,7 +23,7 @@ The live demo is deployed on Netlify from the `main` branch; every push redeploy
 2. **Your details.** Name, email (validated) and optional notes. A summary of the chosen time stays visible, with a "Change time" link.
 3. **Confirmed.** Booking reference, time and time zone, plus **Add to calendar**: on iPhone it opens Apple Calendar's "Add event" screen, on Android it opens Google Calendar, and on a computer it offers Google, Outlook or Apple/other. Back on step 1, the slot shows as "· yours" and can't be booked again.
 
-Use **Reset demo** (top right) to clear your bookings.
+Use **Reset demo** (top right) to cancel the bookings you made from this browser (on the server too), so the slots open up again for everyone.
 
 ## Confirmation email (real)
 
@@ -37,13 +37,15 @@ Setup (once):
 4. In Brevo, turn off **Authorised IPs** blocking (Netlify Functions run on changing cloud IPs).
 5. Redeploy.
 
-Opening `index.html` directly (without Netlify) still works; the email step simply shows that it couldn't send.
+Opening `index.html` directly (without Netlify) still works in **offline mode**: bookings stay in that browser and the email step shows that it couldn't send.
 
 ## Key decisions
 
 - **Plain HTML/CSS/JS.** Zero setup, instant load, and the code is easy to read in a review. The whole app is about 3 small files.
-- **Mock backend in `data.js`.** Generates availability (weekdays 9:00–17:00, lunch blocked, 1-hour minimum notice), marks about 30% of slots as busy using a deterministic hash so the calendar looks realistic and stable, and saves bookings to `localStorage`. You could swap it for a real API without touching the UI.
-- **Double-booking guard.** `book()` re-checks availability at submit time, as a real server would.
+- **Shared bookings on the server.** `netlify/functions/bookings.mjs` stores bookings in **Netlify Blobs** (built in, free, no setup). Once anyone books a slot, it's unavailable for every visitor. The page refreshes availability every 20 seconds and when you return to the tab.
+- **Double booking is impossible.** Each slot is saved with `onlyIfNew`, so if two people confirm the same time at once, exactly one wins; the other sees "someone just booked that time" and the grid updates.
+- **Privacy.** The public list of taken slots contains times only, never names or emails.
+- **Mock availability.** `data.js` generates weekday slots (9:00–17:00, lunch blocked, 1-hour notice) and marks about 30% as busy with a deterministic hash so the calendar looks realistic. The server uses the same hash.
 - **People-first UI.** Navy, warm orange and white; large tap targets; clear step indicator; visible focus states; ARIA labels on slots; respects reduced motion; mobile layout from 360px up.
 - **Local time zone.** Detected automatically and shown everywhere.
 - **Real email, key kept on the server.** The browser never sees the Brevo key; a Netlify Function validates the request and sends the email. If sending fails, the booking still stands and the user sees why.
@@ -55,9 +57,11 @@ Opening `index.html` directly (without Netlify) still works; the email step simp
 |---|---|
 | `index.html` | Layout and the three step panels |
 | `styles.css` | Brand theme and responsive styles |
-| `data.js` | Mock availability and booking store |
+| `data.js` | Availability, shared-booking sync, "my bookings" |
 | `app.js` | UI state, rendering, validation, add-to-calendar, email request |
+| `netlify/functions/bookings.mjs` | Server function: shared booking store (Netlify Blobs) |
 | `netlify/functions/send-confirmation.mjs` | Server function that sends the email through Brevo |
+| `package.json` | Server dependency (`@netlify/blobs`) |
 | `.env.example` | Names of the environment variables to set in Netlify |
 
 ## AI tools used
@@ -67,14 +71,14 @@ Opening `index.html` directly (without Netlify) still works; the email step simp
 
 ## Known limits
 
-- Bookings are stored per browser (`localStorage`), so another visitor won't see your booking as taken.
+- Opening hours follow each visitor's local time zone (a real app would use the host's working hours).
 - Emails come from a free Gmail sender, so the first one may land in spam.
 
 ## What I'd improve next
 
-1. A real database for bookings (today they live in each visitor's browser), with a unique constraint on the slot so double booking is impossible across users.
+1. A host dashboard to see and manage bookings, with reschedule and cancel links in the email.
 2. Rate limiting and a verified company domain for email, so confirmations don't land in spam.
 3. Calendar sync (Google or Outlook free/busy) instead of mock availability.
-4. Reschedule and cancel links in the confirmation.
+4. Host working hours and time zone, instead of the visitor's.
 5. AI-assisted suggestions: rank slots by the invitee's past preferences or time zone ("You usually book mornings").
 6. Automated tests (Playwright) for the booking flow.

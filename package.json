@@ -1,0 +1,8 @@
+{
+  "name": "smart-scheduling",
+  "private": true,
+  "description": "Smart Scheduling booking prototype",
+  "dependencies": {
+    "@netlify/blobs": "^11.1.14"
+  }
+}

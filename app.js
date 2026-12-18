@@ -163,7 +163,7 @@
     return ok;
   }
 
-  function onSubmit(e) {
+  async function onSubmit(e) {
     e.preventDefault();
     const name = $("name").value.trim();
     const email = $("email").value.trim();
@@ -173,25 +173,29 @@
     const btn = $("confirmBtn");
     btn.disabled = true;
     btn.textContent = "Booking…";
+    $("formError").textContent = "";
 
-    // Simulate a short network round-trip
-    setTimeout(() => {
-      const res = SchedulerData.book({ slot: state.selectedSlot.key, name, email, notes });
-      btn.disabled = false;
-      btn.textContent = "Confirm booking";
+    const res = await SchedulerData.book({ slot: state.selectedSlot.key, name, email, notes });
+    btn.disabled = false;
+    btn.textContent = "Confirm booking";
 
-      if (!res.ok) {
-        $("formError").textContent = res.error;
-        return;
+    if (!res.ok) {
+      $("formError").textContent = res.error;
+      if (res.taken) {
+        // Someone else got there first: refresh everyone's bookings so the grid is up to date
+        await SchedulerData.sync();
+        refreshData();
+        renderPick();
       }
-      state.lastBooking = res.booking;
-      $("bookingForm").reset();
-      renderDone(res.booking);
-      refreshData();
-      renderPick();
-      setStep("done");
-      sendConfirmation(res.booking);
-    }, 500);
+      return;
+    }
+    state.lastBooking = res.booking;
+    $("bookingForm").reset();
+    renderDone(res.booking);
+    refreshData();
+    renderPick();
+    setStep("done");
+    sendConfirmation(res.booking);
   }
 
   /** Asks the server (Netlify Function) to email the confirmation. The booking stands even if this fails. */
@@ -354,20 +358,45 @@
 
   // ---------- Wiring ----------
 
-  function init() {
+  /** Re-reads everyone's bookings and redraws the picker (keeps the selected day). */
+  async function syncAndRender() {
+    await SchedulerData.sync();
+    refreshData();
+    renderPick();
+    renderMode();
+  }
+
+  function renderMode() {
+    $("modeNote").textContent = SchedulerData.isOnline()
+      ? "Bookings are shared: a time booked by anyone shows as unavailable for everyone."
+      : "Offline mode: bookings are saved in this browser only.";
+  }
+
+  async function init() {
     $("tzLabel").textContent = tz.replace(/_/g, " ");
+    $("slotGrid").innerHTML = `<p class="empty">Loading available times…</p>`;
+    await SchedulerData.sync();
     refreshData();
     // Start on the first day that still has an opening
     const first = state.days.findIndex((d) => d.slots.some((s) => s.available));
     state.dayIndex = Math.max(0, first);
     state.stripStart = state.dayIndex;
     renderPick();
+    renderMode();
+
+    // Keep availability fresh while someone is choosing a time
+    setInterval(() => {
+      if (!$("stepPick").hidden && !document.hidden) syncAndRender();
+    }, 20000);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && !$("stepPick").hidden) syncAndRender();
+    });
 
     $("prevDays").onclick = () => { state.stripStart -= visibleCount(); renderDateStrip(); };
     $("nextDays").onclick = () => { state.stripStart += visibleCount(); renderDateStrip(); };
-    $("backToPick").onclick = () => setStep("pick");
+    $("backToPick").onclick = () => { setStep("pick"); syncAndRender(); };
     $("bookingForm").addEventListener("submit", onSubmit);
-    $("bookAnother").onclick = () => setStep("pick");
+    $("bookAnother").onclick = () => { setStep("pick"); syncAndRender(); };
     $("addToCal").onclick = addToCalendar;
     $("calIcs").onclick = () => { setCalMenu(false); openIcs(); };
     $("calGoogle").onclick = $("calOutlook").onclick = () => setCalMenu(false);
@@ -379,12 +408,16 @@
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") setCalMenu(false);
     });
-    $("resetDemo").onclick = () => {
-      SchedulerData.reset();
+    $("resetDemo").onclick = async () => {
+      const btn = $("resetDemo");
+      btn.disabled = true;
+      await SchedulerData.reset();
+      btn.disabled = false;
       refreshData();
       renderPick();
+      renderMode();
       setStep("pick");
-      toast("Demo reset. All your bookings were cleared.");
+      toast("Demo reset. Your bookings were cancelled.");
     };
     window.addEventListener("resize", () => renderDateStrip());
   }
