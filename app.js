@@ -215,7 +215,10 @@
           timeZone: tz,
         }),
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || `HTTP ${res.status}`);
+      }
       if (state.lastBooking !== b) return; // user already moved on to another booking
       status.className = "email-status sent";
       status.textContent = `✉ A confirmation email has been sent to ${b.email}.`;
@@ -223,7 +226,7 @@
       if (state.lastBooking !== b) return;
       console.warn("Confirmation email failed:", err);
       status.className = "email-status failed";
-      status.textContent = "We couldn't send the email right now, but your booking is confirmed. Use Add to calendar to save it.";
+      status.textContent = `We couldn't send the email right now, but your booking is confirmed. Use Add to calendar to save it. (Reason: ${err.message})`;
     }
   }
 

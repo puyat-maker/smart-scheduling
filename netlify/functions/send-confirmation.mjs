@@ -102,8 +102,11 @@ export default async (req) => {
   });
 
   if (!res.ok) {
-    console.error("Brevo error", res.status, await res.text());
-    return json(502, { error: "The email service could not send the confirmation." });
+    const text = await res.text();
+    console.error("Brevo error", res.status, text);
+    let detail = "";
+    try { detail = JSON.parse(text).message || ""; } catch {}
+    return json(502, { error: `Email service error ${res.status}${detail ? ": " + detail : ""}` });
   }
   return json(200, { ok: true });
 };
