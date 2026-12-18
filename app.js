@@ -198,7 +198,7 @@
     const end = new Date(start.getTime() + SchedulerData.SLOT_MINUTES * 60000);
     $("doneEmail").textContent = `A confirmation has been sent to ${b.email}.`;
     const rows = [
-      ["What", "Intro call with a Talent Partner"],
+      ["What", "Intro call with our team"],
       ["When", `${fmtLong.format(start)}<br>${fmtTime.format(start)} – ${fmtTime.format(end)}`],
       ["Time zone", tz],
       ["Name", escapeHtml(b.name)],
