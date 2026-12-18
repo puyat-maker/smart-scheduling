@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Talent Bridging · Book a call</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">TB</span>
+      <span class="brand-name">Talent Bridging</span>
+    </div>
+    <button class="link-btn" id="resetDemo" type="button" title="Clear all bookings made in this browser">Reset demo</button>
+  </header>
+
+  <main class="shell">
+    <!-- Left: who you're meeting -->
+    <aside class="host card">
+      <div class="avatar" aria-hidden="true">AM</div>
+      <p class="eyebrow">Talent Bridging</p>
+      <h1>Intro call with a Talent Partner</h1>
+      <ul class="meta">
+        <li><span class="ico" aria-hidden="true">⏱</span> 30 minutes</li>
+        <li><span class="ico" aria-hidden="true">📹</span> Video call (link sent by email)</li>
+        <li><span class="ico" aria-hidden="true">🌐</span> <span id="tzLabel"></span></li>
+      </ul>
+      <p class="host-copy">
+        A friendly 30-minute chat about your hiring needs or career goals.
+        Pick a time that works for you. We'll take it from there.
+      </p>
+    </aside>
+
+    <!-- Right: the booking flow -->
+    <section class="flow card" aria-live="polite">
+      <!-- Step indicator -->
+      <ol class="steps" aria-label="Booking progress">
+        <li data-step="pick" class="active"><span>1</span> Choose a time</li>
+        <li data-step="form"><span>2</span> Your details</li>
+        <li data-step="done"><span>3</span> Confirmed</li>
+      </ol>
+
+      <!-- STEP 1: pick a slot -->
+      <div id="stepPick" class="step-panel">
+        <div id="quickPick" class="quick-pick" hidden></div>
+
+        <div class="date-head">
+          <h2>Select a date</h2>
+          <div class="date-nav">
+            <button type="button" class="icon-btn" id="prevDays" aria-label="Previous days">‹</button>
+            <button type="button" class="icon-btn" id="nextDays" aria-label="Next days">›</button>
+          </div>
+        </div>
+        <div id="dateStrip" class="date-strip" role="listbox" aria-label="Available dates"></div>
+
+        <h2 class="slots-title" id="slotsTitle">Available times</h2>
+        <div id="slotGrid" class="slot-grid"></div>
+        <p class="legend">
+          <span class="dot dot-open"></span> Available
+          <span class="dot dot-taken"></span> Unavailable
+        </p>
+      </div>
+
+      <!-- STEP 2: details form -->
+      <div id="stepForm" class="step-panel" hidden>
+        <button type="button" class="link-btn back" id="backToPick">‹ Change time</button>
+        <div class="summary-pill" id="formSummary"></div>
+        <form id="bookingForm" novalidate>
+          <div class="field">
+            <label for="name">Full name</label>
+            <input id="name" name="name" type="text" autocomplete="name" placeholder="Jane Doe" required />
+            <p class="error" id="nameError"></p>
+          </div>
+          <div class="field">
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" autocomplete="email" placeholder="jane@company.com" required />
+            <p class="error" id="emailError"></p>
+          </div>
+          <div class="field">
+            <label for="notes">Anything we should know? <span class="optional">(optional)</span></label>
+            <textarea id="notes" name="notes" rows="3" maxlength="300" placeholder="e.g. Hiring 2 backend engineers this quarter"></textarea>
+          </div>
+          <p class="error form-error" id="formError"></p>
+          <button type="submit" class="btn-primary" id="confirmBtn">Confirm booking</button>
+        </form>
+      </div>
+
+      <!-- STEP 3: confirmation -->
+      <div id="stepDone" class="step-panel done" hidden>
+        <div class="check" aria-hidden="true">✓</div>
+        <h2>You're booked!</h2>
+        <p class="muted" id="doneEmail"></p>
+        <dl class="confirm-card" id="confirmCard"></dl>
+        <div class="done-actions">
+          <button type="button" class="btn-secondary" id="downloadIcs">Add to calendar (.ics)</button>
+          <button type="button" class="btn-primary" id="bookAnother">Book another time</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">Prototype · mock data stored in your browser only</footer>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
