@@ -1,4 +1,4 @@
-# Smart Scheduling prototype (Talent Bridging)
+# Smart Scheduling prototype
 
 A small, responsive booking flow. The user views available times, picks a slot, enters their name and email, and gets a confirmation. **The booked slot then shows as unavailable.**
 

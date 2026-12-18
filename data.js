@@ -79,7 +79,7 @@ const SchedulerData = (() => {
       return { ok: false, error: "Sorry, that time was just taken. Please choose another slot." };
     }
     const booking = {
-      id: "TB-" + Math.random().toString(36).slice(2, 8).toUpperCase(),
+      id: "SS-" + Math.random().toString(36).slice(2, 8).toUpperCase(),
       slot,
       name,
       email,

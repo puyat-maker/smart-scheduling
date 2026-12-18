@@ -214,18 +214,18 @@
     const end = new Date(start.getTime() + SchedulerData.SLOT_MINUTES * 60000);
     const stamp = (d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
     const ics = [
-      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Talent Bridging//Scheduler Prototype//EN",
+      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Smart Scheduling//Scheduler Prototype//EN",
       "BEGIN:VEVENT",
-      `UID:${b.id}@talentbridging.demo`,
+      `UID:${b.id}@smartscheduling.demo`,
       `DTSTAMP:${stamp(new Date())}`,
       `DTSTART:${stamp(start)}`,
       `DTEND:${stamp(end)}`,
-      "SUMMARY:Intro call with Talent Bridging",
+      "SUMMARY:Intro call (Smart Scheduling)",
       "DESCRIPTION:Video link will be sent by email.",
       "END:VEVENT", "END:VCALENDAR",
     ].join("\r\n");
     const url = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
-    const a = Object.assign(document.createElement("a"), { href: url, download: "talent-bridging-call.ics" });
+    const a = Object.assign(document.createElement("a"), { href: url, download: "smart-scheduling-call.ics" });
     a.click();
     URL.revokeObjectURL(url);
   }
