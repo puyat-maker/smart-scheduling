@@ -64,7 +64,15 @@ export default async (req) => {
 
   const apiKey = process.env.BREVO_API_KEY;
   const senderEmail = process.env.BREVO_SENDER_EMAIL;
-  if (!apiKey || !senderEmail) return json(500, { error: "Email is not configured on the server." });
+  const missing = [!apiKey && "BREVO_API_KEY", !senderEmail && "BREVO_SENDER_EMAIL"].filter(Boolean);
+  if (missing.length) {
+    // Names only, never values. Helps spot a typo or a key set in the wrong deploy context.
+    const similar = Object.keys(process.env).filter((k) => /BREVO/i.test(k) && !["BREVO_API_KEY", "BREVO_SENDER_EMAIL"].includes(k));
+    return json(500, {
+      error: `Email is not configured on the server. Missing: ${missing.join(", ")}` +
+        (similar.length ? `. Found similar names: ${similar.join(", ")}` : ""),
+    });
+  }
 
   let data;
   try {
